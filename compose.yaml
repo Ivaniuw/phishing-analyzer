@@ -1,0 +1,11 @@
+services:
+  analyzer:
+    build: .
+    image: phishing-analyzer:v1
+    pull_policy: never
+    network_mode: none
+    read_only: true
+    volumes:
+      - ./samples:/input:ro
+      - ./reports/compose:/app/reports
+    command: ["/input/phish_sample.eml"]
