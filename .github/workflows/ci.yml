@@ -1,0 +1,38 @@
+name: CI
+"on":
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.13"
+      - name: Run unit tests
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pytest -q
+      - name: Build CLI image
+        run: docker build -t phishing-analyzer:ci .
+      - name: Check both verdicts offline
+        run: |
+          mkdir -p reports
+          for sample in phish_sample benign_sample; do
+            docker run --rm --network none --read-only \
+              --user "$(id -u):$(id -g)" \
+              -v "$PWD/samples:/input:ro" -v "$PWD/reports:/app/reports" \
+              phishing-analyzer:ci "/input/$sample.eml"
+            grep -F 'AI summary skipped' "reports/$sample.md"
+          done
+          grep -F 'Rule-based verdict:** likely phishing' reports/phish_sample.md
+          grep -F 'Rule-based verdict:** no strong indicators' reports/benign_sample.md

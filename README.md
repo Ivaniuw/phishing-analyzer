@@ -1,5 +1,7 @@
 # phishing-analyzer
 
+[![CI](https://github.com/Ivaniuw/phishing-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/Ivaniuw/phishing-analyzer/actions/workflows/ci.yml)
+
 A small Python tool for **SOC Level 1 phishing triage**. It reads a reported e-mail (`.eml`),
 checks the sender and authentication, extracts **IOCs**, scores **red flags** and writes a
 Markdown report ready to paste into a ticket. Optionally, a **local LLM (Ollama)** writes a
@@ -56,6 +58,42 @@ python -m venv .venv
 
 The report is printed and saved to `reports/<file>.md`. If Ollama is not running,
 the tool still produces the full rule-based report.
+
+## Docker (offline)
+
+The image runs the Python rules as a non-root user with `--no-ai`.
+Input files stay on the host. Mount them read-only and save the Markdown
+reports in a writable directory. Use the native Python instructions above
+for Ollama.
+
+PowerShell with Docker Desktop in Linux container mode:
+
+```powershell
+docker build -t phishing-analyzer .
+New-Item -ItemType Directory -Force reports | Out-Null
+docker run --rm --network none --read-only -v "${PWD}/samples:/input:ro" -v "${PWD}/reports:/app/reports" phishing-analyzer /input/phish_sample.eml
+```
+
+Linux:
+
+```bash
+docker build -t phishing-analyzer .
+mkdir -p reports
+docker run --rm --network none --read-only --user "$(id -u):$(id -g)" \
+  -v "$PWD/samples:/input:ro" -v "$PWD/reports:/app/reports" \
+  phishing-analyzer /input/phish_sample.eml
+```
+
+Open `reports/phish_sample.md` to see the verdict. For the negative control,
+replace the input filename with `benign_sample.eml`. Reports with the same
+filename are overwritten. Keep real messages and their reports private.
+
+## Continuous integration
+
+On pushes and pull requests, GitHub Actions runs pytest with Python 3.13,
+builds the image and checks both synthetic emails offline. CI checks the
+saved reports for the expected verdicts and confirms that AI was skipped.
+The workflow does not publish an image or deploy the application.
 
 ## Example (rules only)
 

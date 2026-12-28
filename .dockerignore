@@ -1,0 +1,5 @@
+**
+!requirements-runtime.txt
+!analyzer/
+analyzer/**
+!analyzer/*.py
